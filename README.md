@@ -1,6 +1,6 @@
-# bambu-ftps-dump
+# bambuloader
 
-`bambu-ftps-dump` verbindet sich per FTPS implicit TLS mit einem BambuLab-Drucker und laedt alle erreichbaren Dateien rekursiv in einen lokalen Zielordner herunter.
+`bambuloader` verbindet sich per FTPS implicit TLS mit einem BambuLab-Drucker und laedt alle erreichbaren Dateien rekursiv in einen lokalen Zielordner herunter.
 
 BambuLab nutzt ueblicherweise FTPS implicit TLS auf Port 990, nicht SFTP und nicht unverschluesseltes FTP auf Port 21.
 
@@ -9,19 +9,19 @@ Die CLI zeigt waehrend des Dumps eine Bubble-Tea-TUI mit Gesamtfortschritt, aktu
 ## Installation
 
 ```sh
-go build -o bambu-ftps-dump ./cmd/bambu-ftps-dump
+go build -o bambuloader ./cmd/bambuloader
 ```
 
 ## Verwendung
 
 ```sh
-bambu-ftps-dump --user USERNAME --pw PASSWORD --ip 1.2.3.4
+bambuloader --user USERNAME --pw PASSWORD --ip 1.2.3.4
 ```
 
 Beispiel:
 
 ```sh
-bambu-ftps-dump --user bblp --pw 12345678 --ip 192.168.1.50 --out ./bambu-backup --insecure-skip-verify
+bambuloader --user bblp --pw 12345678 --ip 192.168.1.50 --out ./bambu-backup --insecure-skip-verify
 ```
 
 Der Access Code des Druckers ist meistens das Passwort.

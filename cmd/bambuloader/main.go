@@ -27,7 +27,7 @@ const (
 	defaultTO    = 30 * time.Second
 	version      = "v1.0.0"
 	programUsage = `Usage:
-  bambu-ftps-dump --user USERNAME --pw PASSWORD --ip 1.2.3.4 [options]
+  bambuloader --user USERNAME --pw PASSWORD --ip 1.2.3.4 [options]
 
 Options:
   --out PATH                Zielordner (default ./download)
@@ -54,7 +54,7 @@ func run(args []string) int {
 		timeout            time.Duration
 	)
 
-	fs := flag.NewFlagSet("bambu-ftps-dump", flag.ContinueOnError)
+	fs := flag.NewFlagSet("bambuloader", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	fs.StringVar(&user, "user", "", "FTP username")
 	// --pw is supported because the requested CLI requires it. An env var or

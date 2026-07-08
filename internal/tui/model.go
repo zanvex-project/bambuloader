@@ -268,9 +268,9 @@ func (m *model) applyEvent(event downloader.Event) {
 }
 
 func (m model) header(w int) string {
-	left := titleSt.Render("bambu-ftps-dump") + " " + textSt.Render("v1.0.0")
+	left := titleSt.Render("bambuloader") + " " + textSt.Render("v1.0.0")
 	if m.cfg.Version != "" {
-		left = titleSt.Render("bambu-ftps-dump") + " " + textSt.Render(m.cfg.Version)
+		left = titleSt.Render("bambuloader") + " " + textSt.Render(m.cfg.Version)
 	}
 	mid := okSt.Render(nonEmpty(m.cfg.Protocol, "FTPS (Implicit TLS)"))
 	right := titleSt.Render(formatDuration(m.now.Sub(m.start)))
