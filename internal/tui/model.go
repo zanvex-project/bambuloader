@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"bambuloader/internal/downloader"
 )
@@ -179,6 +180,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m model) View() string {
 	w := clamp(m.width, 80, 180)
 	inner := w - 4
+	panelHeight := clamp(m.height-21, 8, 14)
 	lines := []string{
 		m.header(inner),
 		sep(inner),
@@ -188,7 +190,7 @@ func (m model) View() string {
 		sep(inner),
 		m.currentFile(inner),
 		sep(inner),
-		m.bottomPanels(inner),
+		m.bottomPanels(inner, panelHeight),
 		sep(inner),
 		m.footer(inner),
 	}
@@ -290,9 +292,9 @@ func (m model) statusRow(w int) string {
 
 func (m model) totalProgress(w int) string {
 	pct := progress(m.doneBytes, m.totalBytes)
-	barWidth := max(w-10, 10)
-	line1 := titleSt.Render("TOTAL PROGRESS")
-	line2 := bar(barWidth, pct, okSt) + "  " + okSt.Render(fmt.Sprintf("%d%%", int(math.Round(pct*100))))
+	barWidth := max(w-7, 10)
+	line1 := fit(titleSt.Render("TOTAL PROGRESS"), w)
+	line2 := fit(bar(barWidth, pct, okSt)+"  "+okSt.Render(fmt.Sprintf("%d%%", int(math.Round(pct*100)))), w)
 	speed := m.avgSpeed()
 	eta := etaString(m.totalBytes, m.doneBytes, speed)
 	line3 := joinColumns(w, formatBytes(m.doneBytes)+" / "+formatBytes(m.totalBytes), formatBytesPerSecond(speed), "ETA: "+eta)
@@ -306,7 +308,7 @@ func (m model) currentFile(w int) string {
 	}
 	pct := progress(m.currentBytes, m.currentTotal)
 	barWidth := max(w-38, 10)
-	line1 := titleSt.Render("CURRENT FILE")
+	line1 := fit(titleSt.Render("CURRENT FILE"), w)
 	line2 := textSt.Render(truncate(current, w))
 	line3 := joinColumns(w,
 		bar(barWidth, pct, titleSt)+"  "+titleSt.Render(fmt.Sprintf("%d%%", int(math.Round(pct*100)))),
@@ -316,7 +318,7 @@ func (m model) currentFile(w int) string {
 	return strings.Join([]string{line1, line2, line3}, "\n")
 }
 
-func (m model) bottomPanels(w int) string {
+func (m model) bottomPanels(w, panelHeight int) string {
 	gap := 2
 	leftW := int(float64(w) * 0.64)
 	rightW := w - leftW - gap
@@ -324,25 +326,25 @@ func (m model) bottomPanels(w int) string {
 		rightW = 30
 		leftW = w - rightW - gap
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, m.activityPanel(leftW), strings.Repeat(" ", gap), m.statsPanel(rightW))
+	return lipgloss.JoinHorizontal(lipgloss.Top, m.activityPanel(leftW, panelHeight), strings.Repeat(" ", gap), m.statsPanel(rightW, panelHeight))
 }
 
-func (m model) activityPanel(w int) string {
+func (m model) activityPanel(w, height int) string {
 	bodyW := max(w-4, 10)
-	maxLines := max(min(m.height-22, 10), 5)
+	maxLines := max(height-4, 1)
 	start := max(len(m.logs)-maxLines, 0)
 	rows := make([]string, 0, maxLines)
 	for _, line := range m.logs[start:] {
 		prefix := mutedSt.Render("["+line.at.Format("15:04:05")+"]") + " " + line.style.Render(line.mark) + "  "
-		rows = append(rows, prefix+line.style.Render(truncate(line.text, max(bodyW-16, 1))))
+		rows = append(rows, fit(prefix+line.style.Render(truncate(line.text, max(bodyW-16, 1))), bodyW))
 	}
 	for len(rows) < maxLines {
 		rows = append(rows, "")
 	}
-	return box("TRANSFER ACTIVITY (live)", w, strings.Join(rows, "\n"))
+	return box("TRANSFER ACTIVITY (live)", w, height, strings.Join(rows, "\n"))
 }
 
-func (m model) statsPanel(w int) string {
+func (m model) statsPanel(w, height int) string {
 	speed := m.avgSpeed()
 	remaining := uint64(0)
 	if m.totalBytes > m.doneBytes {
@@ -360,7 +362,18 @@ func (m model) statsPanel(w int) string {
 		fmt.Sprintf("Elapsed:      %10s", formatDuration(m.now.Sub(m.start))),
 		fmt.Sprintf("ETA:          %10s", etaString(m.totalBytes, m.doneBytes, speed)),
 	}
-	return box("STATS", w, textSt.Render(strings.Join(lines, "\n")))
+	maxLines := max(height-4, 1)
+	if len(lines) > maxLines {
+		lines = lines[:maxLines]
+	}
+	bodyW := max(w-4, 10)
+	for i, line := range lines {
+		lines[i] = truncate(line, bodyW)
+	}
+	for len(lines) < maxLines {
+		lines = append(lines, "")
+	}
+	return box("STATS", w, height, textSt.Render(strings.Join(lines, "\n")))
 }
 
 func (m model) footer(w int) string {
@@ -415,9 +428,10 @@ func sep(w int) string {
 	return lipgloss.NewStyle().Foreground(border).Render(strings.Repeat("─", w))
 }
 
-func box(title string, width int, body string) string {
+func box(title string, width, height int, body string) string {
 	return lipgloss.NewStyle().
 		Width(width-2).
+		Height(height).
 		Border(lipgloss.NormalBorder()).
 		BorderForeground(border).
 		Padding(1, 1).
@@ -444,17 +458,17 @@ func joinColumns(width int, cols ...string) string {
 		total += plainLens[i]
 	}
 	if len(cols) == 1 || total >= width {
-		return truncate(strings.Join(cols, "  "), width)
+		return fit(strings.Join(cols, "  "), width)
 	}
 	gap := (width - total) / (len(cols) - 1)
 	if gap < 1 {
 		gap = 1
 	}
-	return truncate(strings.Join(cols, strings.Repeat(" ", gap)), width)
+	return fit(strings.Join(cols, strings.Repeat(" ", gap)), width)
 }
 
 func spaced(parts []string, sep string, width int) string {
-	return truncate(strings.Join(parts, sep), width)
+	return fit(strings.Join(parts, sep), width)
 }
 
 func progress(done, total uint64) float64 {
@@ -521,13 +535,17 @@ func statusStyle(status string) lipgloss.Style {
 }
 
 func truncate(s string, width int) string {
-	if lipgloss.Width(s) <= width {
-		return s
-	}
 	if width <= 1 {
 		return ""
 	}
-	return s[:max(0, min(len(s), width-1))] + "…"
+	return ansi.Truncate(s, width, "...")
+}
+
+func fit(s string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	return ansi.Truncate(s, width, "")
 }
 
 func nonEmpty(v, fallback string) string {
